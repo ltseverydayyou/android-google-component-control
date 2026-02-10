@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>ChangeAppearance ⇄ CatalogGuiRemote Converter</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 12px;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #050509;
+            color: #f5f5ff;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 18px;
+        }
+
+        .wrap {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 230px;
+            resize: vertical;
+            background: #050510;
+            border-radius: 8px;
+            border: 1px solid #2d2d40;
+            padding: 8px;
+            color: #f5f5ff;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            outline: none;
+            white-space: pre;
+        }
+
+        textarea:focus {
+            border-color: #b86bff;
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .col {
+            flex: 1 1 340px;
+            min-width: 0;
+        }
+
+        .labelRow {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .label {
+            font-size: 12px;
+            color: #a0a0c0;
+        }
+
+        .btns {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 8px 0;
+        }
+
+        button {
+            border-radius: 999px;
+            border: 1px solid #b86bff;
+            background: #b86bff;
+            color: #050309;
+            font-size: 12px;
+            padding: 6px 12px;
+            cursor: pointer;
+        }
+
+        button.secondary {
+            background: transparent;
+            color: #b86bff;
+        }
+
+        .miniBtns {
+            display: flex;
+            gap: 4px;
+        }
+
+        .miniBtns button {
+            padding: 3px 8px;
+            font-size: 11px;
+            border-radius: 999px;
+            border: 1px solid #2d2d40;
+            background: #101020;
+            color: #d0d0ff;
+        }
+
+        .miniBtns button:hover {
+            border-color: #b86bff;
+        }
+
+        .status {
+            margin-top: 6px;
+            font-size: 11px;
+            min-height: 14px;
+            color: #a0a0c0;
+        }
+
+        .status.error {
+            color: #ff4b81;
+        }
+
+        .status.ok {
+            color: #7bffb8;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <h1>ChangeAppearance ⇄ CatalogGuiRemote Converter</h1>
+        <div class="btns">
+            <button id="toCatalog">ChangeAppearance → CatalogGuiRemote</button>
+            <button id="toChange" class="secondary">CatalogGuiRemote → ChangeAppearance</button>
+            <button id="swapIO" class="secondary">Swap Input/Output</button>
+            <button id="copyOutput">Copy Output</button>
+        </div>
+        <div class="row">
+            <div class="col">
+                <div class="labelRow">
+                    <span class="label">Input Lua snippet</span>
+                    <div class="miniBtns">
+                        <button id="copyInput">Copy</button>
+                        <button id="clearInput">Clear</button>
+                    </div>
+                </div>
+                <textarea id="input"></textarea>
+            </div>
+            <div class="col">
+                <div class="labelRow">
+                    <span class="label">Output Lua snippet</span>
+                    <div class="miniBtns">
+                        <button id="copyOutputSmall">Copy</button>
+                        <button id="clearOutput">Clear</button>
+                    </div>
+                </div>
+                <textarea id="output" readonly></textarea>
+            </div>
+        </div>
+        <div id="status" class="status"></div>
+    </div>
+
+    <script>
+        (function () {
+            var inputEl = document.getElementById("input");
+            var outputEl = document.getElementById("output");
+            var statusEl = document.getElementById("status");
+
+            function setStatus(msg, isError) {
+                statusEl.textContent = msg || "";
+                statusEl.className = "status" + (isError ? " error" : msg ? " ok" : "");
+            }
+
+            function keyPattern(key) {
+                return "(?:\\b" + key + "\\b|\\[\\s*[\"']" + key + "[\"']\\s*\\])";
+            }
+
+            function extractJsonFromChangeAppearance(src) {
+                var idxArgs = src.indexOf("[1]");
+                if (idxArgs === -1) throw new Error("Could not find [1] in args.");
+                var idxGame = src.indexOf("game:GetService", idxArgs);
+                var segment = idxGame === -1 ? src.slice(idxArgs) : src.slice(idxArgs, idxGame);
+
+                var strParts = [];
+                var re = /"([^"\\]*(?:\\.[^"\\]*)*)"/g;
+                var m;
+                while ((m = re.exec(segment)) !== null) {
+                    strParts.push(m[1]);
+                }
+                if (!strParts.length) throw new Error("No string literals found for args[1].");
+
+                var joined = strParts.join("");
+                var jsonStr = joined.replace(/\\\\/g, "\\").replace(/\\"/g, "\"");
+                var firstBrace = jsonStr.indexOf("{");
+                var lastBrace = jsonStr.lastIndexOf("}");
+                if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace)
+                    throw new Error("JSON braces not found in args[1] string.");
+                return jsonStr.slice(firstBrace, lastBrace + 1);
+            }
+
+            function color01To255(c) {
+                if (!c) return null;
+                function f(x) {
+                    var v = (typeof x === "number" ? x : parseFloat(x || 0)) * 255;
+                    return parseFloat(v.toFixed(12));
+                }
+                return { r: f(c.r), g: f(c.g), b: f(c.b) };
+            }
+
+            function color255To01(c) {
+                if (!c) return null;
+                function f(x) {
+                    var v = (typeof x === "number" ? x : parseFloat(x || 0)) / 255;
+                    return parseFloat(v.toFixed(12));
+                }
+                return { r: f(c.r), g: f(c.g), b: f(c.b) };
+            }
+
+            function numOrZero(v) {
+                var n = typeof v === "number" ? v : parseFloat(v);
+                return isNaN(n) ? 0 : n;
+            }
+            function strOrEmpty(v) {
+                if (v === undefined || v === null) return "";
+                return String(v);
+            }
+            function luaStrEsc(s) {
+                return s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
+            }
+
+            // ---------- ChangeAppearance → CatalogGuiRemote ----------
+
+            function isEmptyChangeAppearance(obj) {
+                var numKeys = ["SC_W", "SC_P", "SC_HS", "SC_H", "SC_D", "SC_B", "H", "T", "S", "P", "RA", "LA", "RL", "LL", "TS", "F"];
+                var strKeys = ["BA", "FA", "FRA", "SA", "WA", "NA", "HA", "HAT"];
+                var colorKeys = ["RA_C", "H_C", "LA_C", "LL_C", "T_C", "RL_C"];
+
+                var allNumZero = numKeys.every(function (k) {
+                    var v = obj[k];
+                    if (v === undefined || v === null) return true;
+                    var n = parseFloat(v);
+                    return !isFinite(n) || n === 0;
+                });
+
+                var allStrEmpty = strKeys.every(function (k) {
+                    var v = obj[k];
+                    return v === undefined || v === null || String(v) === "";
+                });
+
+                var allColorsZero = colorKeys.every(function (k) {
+                    var c = obj[k];
+                    if (!c) return true;
+                    var r = parseFloat(c.r), g = parseFloat(c.g), b = parseFloat(c.b);
+                    if (!isFinite(r)) r = 0;
+                    if (!isFinite(g)) g = 0;
+                    if (!isFinite(b)) b = 0;
+                    return r === 0 && g === 0 && b === 0;
+                });
+
+                return allNumZero && allStrEmpty && allColorsZero;
+            }
+
+            function buildCatalogFromJson(obj) {
+                if (isEmptyChangeAppearance(obj)) {
+                    throw new Error("This ChangeAppearance payload has all zeros/empty values; converting it to CatalogGuiRemote would create a blank/black avatar.");
+                }
+
+                var raColor = color01To255(obj.RA_C);
+                var hColor = color01To255(obj.H_C);
+                var laColor = color01To255(obj.LA_C);
+                var llColor = color01To255(obj.LL_C);
+                var tColor = color01To255(obj.T_C);
+                var rlColor = color01To255(obj.RL_C);
+
+                function colorBlock(name, c) {
+                    if (!c) c = { r: 248.00001561641693, g: 248.00001561641693, b: 248.00001561641693 };
+                    var s = "";
+                    s += "\t\t\t" + name + " = {\n";
+                    s += "\t\t\t\tr = " + c.r + ",\n";
+                    s += "\t\t\t\tg = " + c.g + ",\n";
+                    s += "\t\t\t\tb = " + c.b + ",\n";
+                    s += "\t\t\t\tIsRGBTable = true\n";
+                    s += "\t\t\t},\n";
+                    return s;
+                }
+
+                var out = "";
+                out += "local args = {\n";
+                out += "\t[1] = {\n";
+                out += "\t\tProperties = {\n";
+
+                out += "\t\t\tBackAccessory = \"" + luaStrEsc(strOrEmpty(obj.BA)) + "\",\n";
+                out += "\t\t\tFaceAccessory = \"" + luaStrEsc(strOrEmpty(obj.FA)) + "\",\n";
+                out += "\t\t\tFrontAccessory = \"" + luaStrEsc(strOrEmpty(obj.FRA)) + "\",\n";
+                out += "\t\t\tShouldersAccessory = \"" + luaStrEsc(strOrEmpty(obj.SA)) + "\",\n";
+                out += "\t\t\tWaistAccessory = \"" + luaStrEsc(strOrEmpty(obj.WA)) + "\",\n";
+                out += "\t\t\tNeckAccessory = \"" + luaStrEsc(strOrEmpty(obj.NA)) + "\",\n";
+
+                out += "\t\t\tWidthScale = " + numOrZero(obj.SC_W) + ",\n";
+                out += "\t\t\tProportionScale = " + numOrZero(obj.SC_P) + ",\n";
+                out += "\t\t\tHeadScale = " + numOrZero(obj.SC_HS) + ",\n";
+                out += "\t\t\tHeightScale = " + numOrZero(obj.SC_H) + ",\n";
+                out += "\t\t\tDepthScale = " + numOrZero(obj.SC_D) + ",\n";
+                out += "\t\t\tBodyTypeScale = " + numOrZero(obj.SC_B) + ",\n";
+
+                out += "\t\t\tHead = " + numOrZero(obj.H) + ",\n";
+                out += "\t\t\tTorso = " + numOrZero(obj.T) + ",\n";
+                out += "\t\t\tShirt = " + numOrZero(obj.S) + ",\n";
+                out += "\t\t\tPants = " + numOrZero(obj.P) + ",\n";
+
+                out += "\t\t\tHairAccessory = \"" + luaStrEsc(strOrEmpty(obj.HA)) + "\",\n";
+                out += "\t\t\tHatAccessory = \"" + luaStrEsc(strOrEmpty(obj.HAT)) + "\",\n";
+
+                out += "\t\t\tRightArm = " + numOrZero(obj.RA) + ",\n";
+                out += "\t\t\tLeftArm = " + numOrZero(obj.LA) + ",\n";
+                out += "\t\t\tRightLeg = " + numOrZero(obj.RL) + ",\n";
+                out += "\t\t\tLeftLeg = " + numOrZero(obj.LL) + ",\n";
+
+                out += "\t\t\tRunAnimation = 0,\n";
+                out += "\t\t\tWalkAnimation = 0,\n";
+                out += "\t\t\tJumpAnimation = 0,\n";
+                out += "\t\t\tFallAnimation = 0,\n";
+                out += "\t\t\tSwimAnimation = 0,\n";
+                out += "\t\t\tClimbAnimation = 0,\n";
+                out += "\t\t\tIdleAnimation = 0,\n";
+                out += "\t\t\tMoodAnimation = 0,\n";
+
+                out += "\t\t\tGraphicTShirt = " + numOrZero(obj.TS) + ",\n";
+                out += "\t\t\tFace = " + numOrZero(obj.F) + ",\n";
+
+                out += "\t\t\tLayeredAccessories = {},\n";
+                out += "\t\t\tAccessoryRefinements = {},\n";
+
+                out += colorBlock("RightArmColor", raColor);
+                out += colorBlock("HeadColor", hColor);
+                out += colorBlock("LeftArmColor", laColor);
+                out += colorBlock("LeftLegColor", llColor);
+                out += colorBlock("TorsoColor", tColor);
+                out += colorBlock("RightLegColor", rlColor);
+
+                out = out.replace(/,\n$/, "\n");
+                out += "\t\t},\n";
+                out += "\t\tAction = \"CreateAndWearHumanoidDescription\",\n";
+                out += "\t\tRigType = Enum.HumanoidRigType.R15\n";
+                out += "\t}\n";
+                out += "}\n\n";
+                out += "game:GetService(\"ReplicatedStorage\").CatalogGuiRemote:InvokeServer(unpack(args))\n";
+
+                return out;
+            }
+
+            // ---------- CatalogGuiRemote → ChangeAppearance ----------
+
+            function parseNumberField(src, key) {
+                var re = new RegExp(keyPattern(key) + "\\s*=\\s*([0-9.eE+-]+)", "m");
+                var m = re.exec(src);
+                if (!m) return null;
+                var n = parseFloat(m[1]);
+                return isNaN(n) ? null : n;
+            }
+
+            function parseStringField(src, key) {
+                var re = new RegExp(keyPattern(key) + "\\s*=\\s*\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"", "m");
+                var m = re.exec(src);
+                if (!m) return "";
+                return m[1].replace(/\\\\/g, "\\").replace(/\\"/g, "\"");
+            }
+
+            function parseColorBlock(src, keyPrefix) {
+                var idx = src.indexOf(keyPrefix + "Color");
+                if (idx === -1) return null;
+                var idxBrace = src.indexOf("{", idx);
+                if (idxBrace === -1) return null;
+                var depth = 0, end = -1;
+                for (var i = idxBrace; i < src.length; i++) {
+                    var ch = src[i];
+                    if (ch === "{") depth++;
+                    else if (ch === "}") {
+                        depth--;
+                        if (depth === 0) { end = i; break; }
+                    }
+                }
+                if (end === -1) return null;
+                var block = src.slice(idxBrace, end + 1);
+
+                function grab(component) {
+                    var re = new RegExp(keyPattern(component) + "\\s*=\\s*([0-9.eE+-]+)", "m");
+                    var m = re.exec(block);
+                    if (!m) return 0;
+                    var n = parseFloat(m[1]);
+                    return isNaN(n) ? 0 : n;
+                }
+                return { r: grab("r"), g: grab("g"), b: grab("b") };
+            }
+
+            function buildChangeFromCatalog(src) {
+                var BA = parseStringField(src, "BackAccessory");
+                var FA = parseStringField(src, "FaceAccessory");
+                var FRA = parseStringField(src, "FrontAccessory");
+                var SA = parseStringField(src, "ShouldersAccessory");
+                var WA = parseStringField(src, "WaistAccessory");
+                var NA = parseStringField(src, "NeckAccessory");
+
+                var SC_W = parseNumberField(src, "WidthScale") || 0;
+                var SC_P = parseNumberField(src, "ProportionScale") || 0;
+                var SC_HS = parseNumberField(src, "HeadScale") || 0;
+                var SC_H = parseNumberField(src, "HeightScale") || 0;
+                var SC_D = parseNumberField(src, "DepthScale") || 0;
+                var SC_B = parseNumberField(src, "BodyTypeScale") || 0;
+
+                var H = parseNumberField(src, "Head") || 0;
+                var T = parseNumberField(src, "Torso") || 0;
+                var S = parseNumberField(src, "Shirt") || 0;
+                var P = parseNumberField(src, "Pants") || 0;
+
+                var HA = parseStringField(src, "HairAccessory");
+                var HAT = parseStringField(src, "HatAccessory");
+
+                var RA = parseNumberField(src, "RightArm") || 0;
+                var LA = parseNumberField(src, "LeftArm") || 0;
+                var RL = parseNumberField(src, "RightLeg") || 0;
+                var LL = parseNumberField(src, "LeftLeg") || 0;
+
+                var TS = parseNumberField(src, "GraphicTShirt") || 0;
+                var F = parseNumberField(src, "Face") || 0;
+
+                var ra255 = parseColorBlock(src, "RightArm");
+                var h255 = parseColorBlock(src, "Head");
+                var la255 = parseColorBlock(src, "LeftArm");
+                var ll255 = parseColorBlock(src, "LeftLeg");
+                var t255 = parseColorBlock(src, "Torso");
+                var rl255 = parseColorBlock(src, "RightLeg");
+
+                var default01 = { r: 0.9725490808486939, g: 0.9725490808486939, b: 0.9725490808486939 };
+
+                var RA01 = color255To01(ra255) || default01;
+                var H01 = color255To01(h255) || default01;
+                var LA01 = color255To01(la255) || default01;
+                var LL01 = color255To01(ll255) || default01;
+                var T01 = color255To01(t255) || default01;
+                var RL01 = color255To01(rl255) || default01;
+
+                var obj = {};
+                obj.BA = BA;
+                obj.SC_W = SC_W;
+                obj.SC_P = SC_P;
+                obj.SC_HS = SC_HS;
+                obj.FA = FA;
+                obj.SC_H = SC_H;
+                obj.F = F;
+                obj.SC_D = SC_D;
+                obj.H = H;
+                obj.SC_B = SC_B;
+                obj.HA = HA;
+                obj.TS = TS;
+                obj.LC = [];
+                obj.NA = NA;
+                obj.LA = LA;
+                obj.SA = SA;
+                obj.RA = RA;
+                obj.S = S;
+                obj.RA_C = { b: RA01.b, g: RA01.g, r: RA01.r };
+                obj.FRA = FRA;
+                obj.T = T;
+                obj.H_C = { b: H01.b, g: H01.g, r: H01.r };
+                obj.LA_C = { b: LA01.b, g: LA01.g, r: LA01.r };
+                obj.LL_C = { b: LL01.b, g: LL01.g, r: LL01.r };
+                obj.P = P;
+                obj.T_C = { b: T01.b, g: T01.g, r: T01.r };
+                obj.RL = RL;
+                obj.LL = LL;
+                obj.WA = WA;
+                obj.RL_C = { b: RL01.b, g: RL01.g, r: RL01.r };
+                obj.HAT = HAT;
+
+                var jsonStr = JSON.stringify(obj);
+                var luaJson = jsonStr.replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
+
+                var out = "";
+                out += "local args = {\n";
+                out += "\t[1] = \"" + luaJson + "\"\n";
+                out += "}\n\n";
+                out += "game:GetService(\"ReplicatedStorage\").ChangeAppearance:FireServer(unpack(args))\n";
+                return out;
+            }
+
+            // ---------- Button hooks ----------
+
+            document.getElementById("toCatalog").addEventListener("click", function () {
+                try {
+                    setStatus("");
+                    var src = inputEl.value || "";
+                    if (!src.trim()) {
+                        setStatus("Paste a ChangeAppearance snippet on the left.", true);
+                        return;
+                    }
+                    var jsonStr = extractJsonFromChangeAppearance(src);
+                    var obj = JSON.parse(jsonStr);
+                    outputEl.value = buildCatalogFromJson(obj);
+                    setStatus("ChangeAppearance → CatalogGuiRemote", false);
+                } catch (e) {
+                    console.error(e);
+                    setStatus("Error: " + e.message, true);
+                }
+            });
+
+            document.getElementById("toChange").addEventListener("click", function () {
+                try {
+                    setStatus("");
+                    var src = inputEl.value || "";
+                    if (!src.trim()) {
+                        setStatus("Paste a CatalogGuiRemote snippet with Properties on the left.", true);
+                        return;
+                    }
+                    outputEl.value = buildChangeFromCatalog(src);
+                    setStatus("CatalogGuiRemote → ChangeAppearance", false);
+                } catch (e) {
+                    console.error(e);
+                    setStatus("Error: " + e.message, true);
+                }
+            });
+
+            function copyText(text) {
+                if (!text) return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(function () {
+                        setStatus("Copied to clipboard.", false);
+                    }).catch(function () {
+                        setStatus("Clipboard copy failed.", true);
+                    });
+                } else {
+                    setStatus("Clipboard API not available.", true);
+                }
+            }
+
+            document.getElementById("copyInput").addEventListener("click", function () {
+                copyText(inputEl.value);
+            });
+            document.getElementById("copyOutput").addEventListener("click", function () {
+                copyText(outputEl.value);
+            });
+            document.getElementById("copyOutputSmall").addEventListener("click", function () {
+                copyText(outputEl.value);
+            });
+
+            document.getElementById("clearInput").addEventListener("click", function () {
+                inputEl.value = "";
+                setStatus("Cleared input.", false);
+            });
+            document.getElementById("clearOutput").addEventListener("click", function () {
+                outputEl.value = "";
+                setStatus("Cleared output.", false);
+            });
+
+            document.getElementById("swapIO").addEventListener("click", function () {
+                var tmp = inputEl.value;
+                inputEl.value = outputEl.value;
+                outputEl.value = tmp;
+                setStatus("Swapped input/output.", false);
+            });
+        })();
+    </script>
+</body>
+
+</html>
