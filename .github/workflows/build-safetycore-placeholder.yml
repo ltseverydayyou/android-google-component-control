@@ -1,0 +1,113 @@
+name: Build SafetyCore Placeholder APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "safetycore-placeholder/**"
+      - ".github/workflows/build-safetycore-placeholder.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: safetycore-placeholder-release
+  cancel-in-progress: false
+
+env:
+  VERSION_CODE: "2147483647"
+  RELEASE_TAG: "safetycore-placeholder-v2147483647"
+  APK_NAME: "SafetyCore-Placeholder-v2147483647.apk"
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: yes | sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build release APK
+        working-directory: safetycore-placeholder
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Create signing key
+        working-directory: safetycore-placeholder
+        run: |
+          keytool -genkeypair \
+            -keystore placeholder-release.jks \
+            -storepass placeholder-release \
+            -keypass placeholder-release \
+            -alias placeholder \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=SafetyCore Placeholder, OU=Placeholder, O=Placeholder, L=None, ST=None, C=US"
+
+      - name: Sign APK
+        working-directory: safetycore-placeholder
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks placeholder-release.jks \
+            --ks-key-alias placeholder \
+            --ks-pass pass:placeholder-release \
+            --key-pass pass:placeholder-release \
+            --out "$APK_NAME" \
+            app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Verify APK
+        working-directory: safetycore-placeholder
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK_NAME"
+          BADGING=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK_NAME" | head -n 1)
+          echo "$BADGING"
+          echo "$BADGING" | grep -F "name='com.google.android.safetycore'"
+          echo "$BADGING" | grep -F "versionCode='$VERSION_CODE'"
+
+          PERMISSIONS=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK_NAME")
+          echo "$PERMISSIONS"
+          if echo "$PERMISSIONS" | grep -q "uses-permission"; then
+            echo "Unexpected permission found in placeholder APK"
+            exit 1
+          fi
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SafetyCore-Placeholder-v2147483647
+          path: safetycore-placeholder/${{ env.APK_NAME }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: safetycore-placeholder
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" "$APK_NAME" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "SafetyCore Placeholder v2147483647" \
+              --notes "Inert placeholder APK for com.google.android.safetycore. No executable code, launcher activity, services, receivers, providers, or requested permissions. versionCode: 2147483647. Note: Android signature matching rules prevent this APK from replacing an already-installed Google-signed package in place."
+          fi
