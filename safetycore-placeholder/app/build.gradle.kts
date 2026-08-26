@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId = "com.google.android.safetycore"
         minSdk = 23
-        targetSdk = 36
+        targetSdk = 24
         versionCode = 2147483647
         versionName = "2147483647-placeholder"
     }
