@@ -7,7 +7,7 @@ This repository contains a blank placeholder APK for Google's **Android System S
 ## Links
 
 - **Original Google SafetyCore on Google Play:** https://play.google.com/store/apps/details?id=com.google.android.safetycore
-- **Download the placeholder APK:** https://github.com/ltseverydayyou/avatar-remote-converter/releases/download/safetycore-placeholder-v2147483647/SafetyCore-Placeholder-v2147483647.apk
+- **Download the placeholder APK:** https://github.com/ltseverydayyou/android-safetycore-placeholder/releases/download/safetycore-placeholder-v2147483647/SafetyCore-Placeholder-v2147483647.apk
 
 ## What is SafetyCore?
 
@@ -61,7 +61,7 @@ A full uninstall is required for a differently signed APK to take its place. Som
 
 Download it here:
 
-**[SafetyCore-Placeholder-v2147483647.apk](https://github.com/ltseverydayyou/avatar-remote-converter/releases/download/safetycore-placeholder-v2147483647/SafetyCore-Placeholder-v2147483647.apk)**
+**[SafetyCore-Placeholder-v2147483647.apk](https://github.com/ltseverydayyou/android-safetycore-placeholder/releases/download/safetycore-placeholder-v2147483647/SafetyCore-Placeholder-v2147483647.apk)**
 
 Then install the APK normally, or with ADB:
 
