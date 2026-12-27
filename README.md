@@ -1,92 +1,38 @@
-# Android SafetyCore Placeholder
+# Vyperia Component Control
 
-This repository contains a blank placeholder APK for Google's **Android System SafetyCore** package:
+An independent Android utility for checking and managing three Google components, with optional inert placeholder APKs. It is not affiliated with Google and does not modify Google's APKs.
 
-`com.google.android.safetycore`
+| Component | Package | Effect of removal |
+| --- | --- | --- |
+| [Android System SafetyCore](https://support.google.com/product-documentation/answer/16001929) | `com.google.android.safetycore` | Supported sensitive-content warnings may stop working. |
+| [Android Developer Verifier](https://developer.android.com/developer-verification) | `com.google.android.verifier` | Developer identity/install verification may be affected. |
+| [Android System Key Verifier](https://support.google.com/android/answer/15669061) | `com.google.android.contactkeys` | Contact encryption-key verification may stop working. |
 
-## Links
+## Downloads
 
-- **Original Google SafetyCore on Google Play:** https://play.google.com/store/apps/details?id=com.google.android.safetycore
-- **Download the placeholder APK:** https://github.com/ltseverydayyou/android-safetycore-placeholder/releases/download/safetycore-placeholder-v2147483647/SafetyCore-Placeholder-v2147483647.apk
+- [Component Control APK](https://github.com/ltseverydayyou/android-google-component-control/releases/download/v1.0.0/Vyperia-Component-Control-1.0.0.apk)
+- [SafetyCore placeholder](https://github.com/ltseverydayyou/android-google-component-control/releases/download/v1.0.0/safetycore-placeholder.apk)
+- [Developer Verifier placeholder](https://github.com/ltseverydayyou/android-google-component-control/releases/download/v1.0.0/verifier-placeholder.apk)
+- [Contact Keys placeholder](https://github.com/ltseverydayyou/android-google-component-control/releases/download/v1.0.0/contactkeys-placeholder.apk)
 
-## What is SafetyCore?
+## Manager
 
-SafetyCore is a Google system service that is automatically delivered to supported Android devices. Google uses it as the on-device component behind features such as Sensitive Content Warnings in Google Messages.
+The app shows whether each component is installed, disabled, removed for the current Android user, absent, or a verified Vyperia placeholder. Uninstall is the primary action; privileged mode attempts disable if Android refuses removal. Root and Shizuku are optional and require explicit authorization. Standard Android mode opens the platform's uninstall and app-settings screens.
 
-It can process images that another supported app sends to SafetyCore for classification. That processing happens on the device. It does **not** mean SafetyCore is constantly scanning every photo in your gallery by itself.
+Each change requires confirmation. Removed-for-user packages offer an explicit Disable for user action (root or Shizuku), which requests Android to retain the disabled state across ordinary reboots, and an Install placeholder action that uses the normal Android installer. A retained system package will normally reject the mismatched signature; this app does not override signature checks. Restore or re-enable a retained system package when needed; otherwise remove the placeholder and reinstall the original from the official store.
 
-Some people simply do not want this component installed on their phone, especially when it was added automatically. This placeholder is for those users.
+## Placeholder APKs
 
-## What does this placeholder do?
+The three independent APKs have the original package IDs, version code **2147483647**, and an independent signing certificate. They contain no executable app code, activities, services, receivers, providers, launcher entries, or requested permissions. They do not monitor, transmit, classify, or verify anything.
 
-Nothing.
+Android requires a matching signing certificate for ordinary updates. A full uninstall is necessary before a differently signed APK can occupy a package name. System packages that remain on the device after per-user uninstall or disable cannot be replaced this way. The manager does not modify system partitions, disable Android's signature checks, or claim permanent protection from system updates. The maximum signed 32-bit version code is for sideloaded APKs, not the Google Play version-code limit.
 
-It uses the same package name as SafetyCore, but contains no useful app code, no launcher activity, no services, no receivers, no providers, and requests no permissions.
+## Build
 
-Its purpose is only to occupy the package name after the real SafetyCore package has been removed.
+Requires JDK 17 or newer, Android SDK 36, Android build tools, Gradle 8.14.3 and Android Gradle Plugin 8.13.2. Run `powershell -ExecutionPolicy Bypass -File build.ps1 -Online` (omit `-Online` to use cached dependencies). The build outputs signed standalone placeholders and the manager APK to `dist`. It generates and persists a local signing key outside the repository. Back up the key and password securely; the same certificate is needed for future manager updates.
 
-The placeholder uses:
+The previous SafetyCore-only release is retained for existing users. Older placeholders signed by another key are not identified as verified Vyperia placeholders.
 
-- Package: `com.google.android.safetycore`
-- Version code: `2147483647`
-- A different signing certificate from Google's APK
+## Privacy and limitations
 
-Android normally requires an update to use the same signing certificate as the package already installed. Because this placeholder is signed differently, Google's SafetyCore APK cannot normally replace it as an in-place update.
-
-The placeholder also uses the maximum normal Android version code, `2147483647`, so ordinary lower-version packages are not treated as newer versions.
-
-## Installation
-
-### 1. Remove the original SafetyCore
-
-First check whether **Android System SafetyCore** is installed on your phone.
-
-You can open its Google Play page here:
-
-https://play.google.com/store/apps/details?id=com.google.android.safetycore
-
-Uninstall it completely before installing the placeholder.
-
-If your phone only lets you disable it, remove updates, or uninstall it for the current user, the original Google-signed package may still exist on the device. Android will then reject this placeholder because the signatures do not match.
-
-If you use ADB and your device allows a full uninstall, the package name is:
-
-```sh
-adb uninstall com.google.android.safetycore
-```
-
-A full uninstall is required for a differently signed APK to take its place. Some devices may require root or other system-level access to fully remove the original package.
-
-### 2. Install the placeholder
-
-Download it here:
-
-**[SafetyCore-Placeholder-v2147483647.apk](https://github.com/ltseverydayyou/android-safetycore-placeholder/releases/download/safetycore-placeholder-v2147483647/SafetyCore-Placeholder-v2147483647.apk)**
-
-Then install the APK normally, or with ADB:
-
-```sh
-adb install SafetyCore-Placeholder-v2147483647.apk
-```
-
-### 3. Verify it
-
-You can check the installed package with:
-
-```sh
-adb shell dumpsys package com.google.android.safetycore
-```
-
-The installed version code should show:
-
-```text
-2147483647
-```
-
-## Important
-
-This is not a modified copy of Google's SafetyCore. It is an empty replacement package using the same Android package name.
-
-Removing SafetyCore can disable features that depend on it, including supported sensitive-content detection features.
-
-Android, Google Play, device manufacturers, system updates, rooted configurations, and custom ROMs can all behave differently. This placeholder is not a guarantee that SafetyCore can never return under every possible device configuration.
+No network permission is requested by the manager or the placeholders. Explicit store links open your browser or store. The manager queries only the three named packages and does not run persistent services or automatically remove components. Review the security consequences before choosing any action.
